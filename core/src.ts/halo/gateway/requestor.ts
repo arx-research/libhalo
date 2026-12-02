@@ -11,6 +11,7 @@ import {
     NFCGatewayUnexpectedError, NFCBridgeConsentError
 } from "../exceptions.js";
 import {webDebug} from "../util.js";
+import {verifySignResult} from "../commands.js";
 import {GatewayWelcomeMsg, HaloCommandObject} from "../../types.js";
 import {SignalDispatcher} from "strongly-typed-events";
 
@@ -287,6 +288,11 @@ class HaloGateway {
 
             if (resolution.status === "success") {
                 webDebug('[halo-requestor] returning with success', resolution.output);
+
+                if (command.name === "sign") {
+                    verifySignResult(command, resolution.output);
+                }
+
                 return resolution.output;
             } else if (resolution.status === "exception") {
                 webDebug('[halo-requestor] command exception occurred');
