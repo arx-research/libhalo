@@ -18,7 +18,7 @@ function redactLogObject(originalObject: Record<string, unknown>) {
         const cmdObj = obj["command"] as Record<string, unknown>;
 
         for (const key of Object.keys(cmdObj)) {
-            if (key.toLowerCase().includes("password")) {
+            if (key.toLowerCase().includes("password") || key.toLowerCase().includes("pwd")) {
                 obj["command"][key] = "<< REDACTED >>"
             }
         }

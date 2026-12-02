@@ -24,6 +24,14 @@ let currentState: {
     reader: Reader
 } | null = null;
 
+let execQueue: Promise<unknown> = Promise.resolve();
+
+function enqueueExec<T>(fn: () => Promise<T>): Promise<T> {
+    const res = execQueue.then(fn, fn);
+    execQueue = res.catch(() => null);
+    return res;
+}
+
 const jwtSigningKey = randomBuffer().toString('hex');
 const userConsentOrigins = new Set();
 
@@ -36,6 +44,15 @@ function generateHandle() {
 // CSRF tokens are bound to the website origin that is being authorized and can only be used once
 const usedCSRFTokenIds = new Map<string, number>();
 
+function isConsentableURL(url: URL) {
+    if (url.protocol === "https:") {
+        return true;
+    }
+
+    return url.protocol === "http:"
+        && (LOOPBACK_HOSTNAMES.includes(url.hostname) || url.hostname.endsWith('.localhost'));
+}
+
 function websiteToOrigin(website: unknown): string | null {
     if (typeof website !== "string") {
         return null;
@@ -43,6 +60,11 @@ function websiteToOrigin(website: unknown): string | null {
 
     try {
         const url = new URL(website);
+
+        if (!isConsentableURL(url)) {
+            return null;
+        }
+
         return url.protocol + '//' + url.host;
     } catch (e) {
         return null;
@@ -271,7 +293,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
         displayTLSWarn = false;
     }
 
-    const wss = new WebSocketServer({noServer: true});
+    const wss = new WebSocketServer({noServer: true, maxPayload: 1024 * 1024});
     const allowedHostsPlain = buildAllowedHosts(args, false);
     const allowedHostsTLS = buildAllowedHosts(args, true);
 
@@ -352,7 +374,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
             return;
         }
 
-        if (url.protocol !== "https:" && url.protocol !== "http:") {
+        if (!isConsentableURL(url)) {
             res.status(400).send('Bad request.');
             return;
         }
@@ -368,7 +390,8 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
     });
 
     app.post('/consent/post', async (req, res) => {
-        const websiteOrigin = websiteToOrigin(req.body.website);
+        const body = req.body ?? {};
+        const websiteOrigin = websiteToOrigin(body.website);
 
         if (!websiteOrigin) {
             res.status(400).send('Bad request.');
@@ -376,7 +399,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
         }
 
         try {
-            await validateCSRFToken(req.body.csrf_token, websiteOrigin);
+            await validateCSRFToken(body.csrf_token, websiteOrigin);
         } catch (e) {
             res.render('consent_error.html', {
                 errorMessage: 'Failed to check CSRF token. Please navigate back, refresh the page and try again.'
@@ -385,7 +408,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
             return;
         }
 
-        if (req.body.submit !== "allow") {
+        if (body.submit !== "allow") {
             res.render('consent_error.html', {
                 errorMessage: 'No consent was given to authorize the website. You can close this page.'
             });
@@ -488,11 +511,17 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
 
             if (packet.type === "exec_halo") {
                 try {
-                    if (!currentState || packet.handle !== currentState.handle) {
-                        throw new NFCOperationError("Invalid handle.");
-                    }
+                    const res = await enqueueExec(async () => {
+                        if (currentWsClient !== ws) {
+                            throw new NFCOperationError("Connection was replaced.");
+                        }
 
-                    const res = await execHaloCmdPCSC(packet.command, currentState.reader);
+                        if (!currentState || packet.handle !== currentState.handle) {
+                            throw new NFCOperationError("Invalid handle.");
+                        }
+
+                        return await execHaloCmdPCSC(packet.command, currentState.reader);
+                    });
                     sendToCurrentWs(ws, {
                         "event": "exec_success",
                         "uid": packet.uid,
