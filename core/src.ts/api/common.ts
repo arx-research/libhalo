@@ -20,6 +20,10 @@ import {
     parsePublicKeys, convertSignature, recoverPublicKey, sigToDer,
     SECP256k1_ORDER, BJJ_ORDER
 } from "../halo/util.js";
+import {verifySignResult} from "../halo/commands.js";
+import {
+    HALO_ATTEST_ROOT_KEYS, verifyKeyAttest, verifyRootAttest, verifySlotAttest
+} from "../halo/attest.js";
 import {ISO7816_SELECT_CMDS} from "../aid.js";
 
 /**
@@ -38,6 +42,11 @@ export {
     convertSignature as haloConvertSignature,
     recoverPublicKey as haloRecoverPublicKey,
     sigToDer as haloSignatureToDer,
+    verifySignResult as haloVerifySignResult,
+    verifyKeyAttest as haloVerifyKeyAttest,
+    verifyRootAttest as haloVerifyRootAttest,
+    verifySlotAttest as haloVerifySlotAttest,
+    HALO_ATTEST_ROOT_KEYS,
 
     SECP256k1_ORDER,
     BJJ_ORDER,
