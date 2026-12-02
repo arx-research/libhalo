@@ -501,6 +501,25 @@ function parseArgs() {
         return null;
     }
 
+    const envPasswords: Record<string, string> = {
+        password: 'HALO_PASSWORD',
+        currentPassword: 'HALO_CUR_PASSWORD',
+        newPassword: 'HALO_NEW_PASSWORD'
+    };
+
+    for (const dest of Object.keys(envPasswords)) {
+        if (args[dest] === '-') {
+            const value = process.env[envPasswords[dest]];
+
+            if (!value) {
+                console.error('Error: The ' + envPasswords[dest] + ' environment variable is not set.');
+                return null;
+            }
+
+            args[dest] = value;
+        }
+    }
+
     return args;
 }
 
