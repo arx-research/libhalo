@@ -39,8 +39,9 @@ The result will be delivered back to the desktop web application who requested i
   on the smartphone is served by the gateway server itself, so **the operator of the gateway server has to be trusted**:
   a malicious server could serve a modified page that reads the key, shows one command and executes another.
   Use a gateway server that you host yourself or that is hosted by a party you trust, always over `wss://`.
-* The smartphone executes any HaLo command sent by the requestor after the user confirms it, the user only sees
-  the command object and not the website that had requested it.
+* The smartphone executes any HaLo command sent by the requestor after the user confirms it. The executor page
+  displays the command object and the origin of the requesting website, as reported by the gateway server
+  (the second argument of the `haloGateExecutorCreateWs()` new command callback). Custom themes should display both.
 * The requestor has no means to authenticate the tag that was scanned. If your application expects a particular tag,
   pass its public key as `expectedPublicKey` of the `sign` command and compare the results of `get_pkeys` against it.
   To check that an unknown tag is genuine, see [Key attestation](/docs/key-slots.md#key-attestation).
@@ -59,7 +60,7 @@ docker build -t halo-gateway .
 ```
 
 The image is based on the official `node` image. You can pick a different Node.js version with
-`--build-arg NODE_VERSION=<version>`, but please make sure that it contains the recent security fixes.
+`--build-arg NODE_IMAGE=node:<version>-trixie-slim`, but please make sure that it contains the recent security fixes.
 
 ### Running the server
 
