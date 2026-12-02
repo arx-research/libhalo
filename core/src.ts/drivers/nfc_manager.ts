@@ -28,6 +28,10 @@ async function selectCore(nfcManager: RNNFCManager) {
 async function execCoreCommandRN(nfcManager: RNNFCManager, command: Buffer) {
     await selectCore(nfcManager);
 
+    if (command.length > 255) {
+        throw new HaloLogicError("The command is too long.");
+    }
+
     const cmdBuf = Buffer.concat([
         Buffer.from("B0510000", "hex"),
         Buffer.from([command.length]),
@@ -37,6 +41,12 @@ async function execCoreCommandRN(nfcManager: RNNFCManager, command: Buffer) {
 
     const res = Buffer.from(await nfcManager.isoDepHandler.transceive([...cmdBuf]));
     checkHaloTagError(res.slice(0, -2));
+
+    const statusWord = res.slice(-2).toString('hex');
+
+    if (statusWord !== "9000" && statusWord !== "9100") {
+        throw new HaloLogicError("Command failed, response: " + res.toString('hex'));
+    }
 
     return {
         result: res.slice(0, -2).toString('hex'),

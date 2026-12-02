@@ -72,7 +72,7 @@ async function transceive(reader: Reader, command: Buffer, options: ExecOptions)
 
     if (!options.noCheck) {
         if (check1 && check2) {
-            throw new HaloLogicError("Command failed, cmd: " + command.toString('hex') + ", response: " + res.toString('hex'));
+            throw new HaloLogicError("Command failed, response: " + res.toString('hex'));
         }
 
         return res.slice(0, -2);
@@ -122,6 +122,10 @@ async function execCoreCommand(reader: Reader, command: Buffer, options?: ExecOp
         await selectU2FLayer(reader);
         cmdBuf = wrapCommandForU2F(command);
     } else {
+        if (command.length > 255) {
+            throw new HaloLogicError("The command is too long.");
+        }
+
         cmdBuf = Buffer.concat([
             Buffer.from("B0510000", "hex"),
             Buffer.from([command.length]),

@@ -432,11 +432,7 @@ async function cmdCfgNDEF(options: ExecHaloCmdOptions, args: HaloCmdCFGNDEF): Pr
 
 async function cmdGenKey(options: ExecHaloCmdOptions, args: HaloCmdGenKey): Promise<HaloResGenKey> {
     if (!args.entropy) {
-        if (options.method === "pcsc") {
-            args.entropy = randomBuffer().toString("hex");
-        } else {
-            throw new HaloLogicError("The command.entropy should be exactly 32 bytes, hex encoded.");
-        }
+        args.entropy = randomBuffer().toString("hex");
     }
 
     const entropyBuf = Buffer.from(args.entropy, "hex");
@@ -502,7 +498,13 @@ async function cmdGenKey(options: ExecHaloCmdOptions, args: HaloCmdGenKey): Prom
             candidates.push(nobleSig2.recoverPublicKey(msg2).toHex(false));
         }
 
-        const bestPk = Buffer.from(mode(candidates), 'hex');
+        const bestPkHex = mode([...candidates]);
+
+        if (candidates.filter((c) => c === bestPkHex).length < 2) {
+            throw new HaloLogicError("Unable to recover the generated public key from the tag's response.");
+        }
+
+        const bestPk = Buffer.from(bestPkHex, 'hex');
         return {
             "publicKey": bestPk.toString('hex'),
             "needsConfirmPK": true
@@ -572,10 +574,16 @@ async function cmdGenKeyFinalize(options: ExecHaloCmdOptions, args: HaloCmdGenKe
 }
 
 async function cmdSetURLSubdomain(options: ExecHaloCmdOptions, args: HaloCmdSetURLSubdomain): Promise<HaloResSetURLSubdomain> {
+    const subdomainBuf = Buffer.from(args.subdomain);
+
+    if (subdomainBuf.length > 255) {
+        throw new HaloLogicError("The command.subdomain is too long.");
+    }
+
     const payload = Buffer.concat([
         Buffer.from([CMD.SHARED_CMD_SET_URL_SUBDOMAIN]),
-        Buffer.from([args.subdomain.length]),
-        Buffer.from(args.subdomain),
+        Buffer.from([subdomainBuf.length]),
+        subdomainBuf,
         Buffer.from(args.allowSignatureDER, 'hex')
     ]);
 
@@ -1096,6 +1104,10 @@ async function cmdReplacePasswordStoreGraffiti(options: ExecHaloCmdOptions, args
     const setPasswordInput = prepareReplacePasswordInput(args);
     const storeGraffitiInput = prepareStoreGraffitiInput(args);
 
+    if (cfgNDEFInput.length > 255 || storeGraffitiInput.length > 255) {
+        throw new HaloLogicError("The command data is too long.");
+    }
+
     await options.exec(Buffer.concat([
         Buffer.from([CMD.SHARED_CMD_REPLACE_PASSWORD_STORE_GRAFFITI]),
         Buffer.from([setPasswordInput.length]),
@@ -1110,6 +1122,10 @@ async function cmdReplacePasswordStoreGraffiti(options: ExecHaloCmdOptions, args
 async function cmdCfgNDEFStoreGraffiti(options: ExecHaloCmdOptions, args: HaloCmdCFGNDEFStoreGraffiti): Promise<HaloResCFGNDEFStoreGraffiti> {
     const cfgNDEFInput = prepareCfgNDEFInput(args);
     const storeGraffitiInput = prepareStoreGraffitiInput(args);
+
+    if (setPasswordInput.length > 255 || storeGraffitiInput.length > 255) {
+        throw new HaloLogicError("The command data is too long.");
+    }
 
     await options.exec(Buffer.concat([
         Buffer.from([CMD.SHARED_CMD_SET_NDEF_MODE_STORE_GRAFFITI]),
