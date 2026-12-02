@@ -189,4 +189,18 @@ function resolveClientIP(req: IncomingMessage, trustedProxies: TrustedProxies): 
     return client.address;
 }
 
-export {TrustedProxies, resolveClientIP};
+function clientIPLimitKey(address: string): string {
+    if (!net.isIPv6(address)) {
+        return address;
+    }
+
+    const [head, tail] = address.split('%')[0].split('::');
+    const headGroups = head ? head.split(':') : [];
+    const tailGroups = tail ? tail.split(':') : [];
+    const fill = tail === undefined ? 0 : Math.max(8 - headGroups.length - tailGroups.length, 0);
+    const groups = [...headGroups, ...Array(fill).fill('0'), ...tailGroups];
+
+    return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':') + '::/64';
+}
+
+export {TrustedProxies, resolveClientIP, clientIPLimitKey};

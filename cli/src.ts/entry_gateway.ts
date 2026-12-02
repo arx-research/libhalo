@@ -17,7 +17,7 @@ import fs from "fs";
 import {parseArgs} from './args_gateway.js';
 import {printVersionInfo, getBuildInfo} from "./version.js";
 import {dirname, safeWsMessageHandler, saveLog} from "./util.js";
-import {resolveClientIP, TrustedProxies} from "./client_ip.js";
+import {clientIPLimitKey, resolveClientIP, TrustedProxies} from "./client_ip.js";
 import {Namespace} from "argparse";
 
 const buildInfo = getBuildInfo();
@@ -101,7 +101,8 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
     }
 
     const clientIP = resolveClientIP(req, trustedProxies);
-    const clientSessions = sessionsPerIP.get(clientIP) ?? 0;
+    const limitKey = clientIPLimitKey(clientIP);
+    const clientSessions = sessionsPerIP.get(limitKey) ?? 0;
 
     if (args.maxSessionsPerIP > 0 && clientSessions >= args.maxSessionsPerIP) {
         console.log('Rejected requestor, too many concurrent sessions from IP: ' + clientIP);
@@ -109,7 +110,7 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
         return;
     }
 
-    sessionsPerIP.set(clientIP, clientSessions + 1);
+    sessionsPerIP.set(limitKey, clientSessions + 1);
 
     const sessionId = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
     console.log('[' + sessionId + '] Requestor connected. IP: ' + clientIP);
@@ -147,12 +148,12 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
         console.log('[' + sessionId + '] Disconnected both sides.');
         delete sessionIds[sessionId];
 
-        const remainingSessions = (sessionsPerIP.get(clientIP) ?? 1) - 1;
+        const remainingSessions = (sessionsPerIP.get(limitKey) ?? 1) - 1;
 
         if (remainingSessions > 0) {
-            sessionsPerIP.set(clientIP, remainingSessions);
+            sessionsPerIP.set(limitKey, remainingSessions);
         } else {
-            sessionsPerIP.delete(clientIP);
+            sessionsPerIP.delete(limitKey);
         }
     });
 
@@ -216,17 +217,17 @@ function processExecutor(ws: WebSocket, req: IncomingMessage, sessionId: string)
     const sobj = sessionIds[sessionId];
     const ipStr = 'IP: ' + resolveClientIP(req, trustedProxies);
 
+    if (sobj.reconnects > 5) {
+        sobj.requestor.close(4055, "Protocol error on executor side: Too many reconnections.");
+        ws.close(4062, "Too many reconnections.");
+        return;
+    }
+
     if (sobj.executor) {
         sobj.executor.close(4054, "Connection replaced.");
         console.log('[' + sessionId + '] Executor reconnected. ' + ipStr);
     } else {
         console.log('[' + sessionId + '] Executor connected. ' + ipStr);
-    }
-
-    if (sobj.reconnects > 5) {
-        sobj.requestor.close(4055, "Protocol error on executor side: Too many reconnections.");
-        ws.close(4062, "Too many reconnections.");
-        return;
     }
 
     sobj.reconnects++;
@@ -237,12 +238,21 @@ function processExecutor(ws: WebSocket, req: IncomingMessage, sessionId: string)
     ws.on('error', console.error);
 
     ws.on('close', () => {
+        if (sobj.executor !== ws) {
+            return;
+        }
+
+        sobj.executor = null;
         sobj.requestor.send(JSON.stringify({"type": "executor_disconnected"}));
     });
 
     ws.on('message', safeWsMessageHandler(ws, '[' + sessionId + '] [executor]', (obj) => {
         if (obj.type === "keepalive") {
             // ignore
+            return;
+        }
+
+        if (sobj.executor !== ws) {
             return;
         }
 
@@ -412,6 +422,16 @@ function createServer(args: Namespace) {
     // whatever Node.js version the operator has installed, which may predate the fix (v24.22.1).
     // Compressed request bodies are not needed here, so this can stay regardless.
     app.use(express.urlencoded({extended: false, inflate: false}));
+    app.disable('x-powered-by');
+
+    app.use((req, res, next) => {
+        res.set('Content-Security-Policy', "frame-ancestors 'none'");
+        res.set('X-Frame-Options', 'DENY');
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.set('Referrer-Policy', 'no-referrer');
+        next();
+    });
+
     app.use('/assets/static', express.static(dirname + '/assets/static'));
     app.use('/themes', express.static('themes'))
 
