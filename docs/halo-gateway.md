@@ -32,6 +32,19 @@ HaLo Gateway. This web application provides a simple demo which can be opened on
 request to sign an arbitrary message on the desktop, and then scan HaLo with your smartphone.
 The result will be delivered back to the desktop web application who requested it.
 
+### Security considerations
+
+* The commands and results are relayed as JWE tokens encrypted with a key that is only passed in the fragment part
+  of the QR code URL, so they can't be read or modified in transit. However, the executor web page that runs
+  on the smartphone is served by the gateway server itself, so **the operator of the gateway server has to be trusted**:
+  a malicious server could serve a modified page that reads the key, shows one command and executes another.
+  Use a gateway server that you host yourself or that is hosted by a party you trust, always over `wss://`.
+* The smartphone executes any HaLo command sent by the requestor after the user confirms it, the user only sees
+  the command object and not the website that had requested it.
+* The requestor has no means to authenticate the tag that was scanned. If your application expects a particular tag,
+  pass its public key as `expectedPublicKey` of the `sign` command and compare the results of `get_pkeys` against it.
+  To check that an unknown tag is genuine, see [Key attestation](/docs/key-slots.md#key-attestation).
+
 ## Hosting your own HaLo Gateway server
 
 The HaLo Gateway server is not distributed as a standalone binary. Instead, it could be built from sources
