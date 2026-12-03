@@ -17,7 +17,7 @@ import fs from "fs";
 import {parseArgs} from './args_gateway.js';
 import {printVersionInfo, getBuildInfo} from "./version.js";
 import {dirname, safeWsMessageHandler, saveLog} from "./util.js";
-import {resolveClientIP, TrustedProxies} from "./client_ip.js";
+import {clientIPLimitKey, resolveClientIP, TrustedProxies} from "./client_ip.js";
 import {Namespace} from "argparse";
 
 const buildInfo = getBuildInfo();
@@ -101,7 +101,8 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
     }
 
     const clientIP = resolveClientIP(req, trustedProxies);
-    const clientSessions = sessionsPerIP.get(clientIP) ?? 0;
+    const limitKey = clientIPLimitKey(clientIP);
+    const clientSessions = sessionsPerIP.get(limitKey) ?? 0;
 
     if (args.maxSessionsPerIP > 0 && clientSessions >= args.maxSessionsPerIP) {
         console.log('Rejected requestor, too many concurrent sessions from IP: ' + clientIP);
@@ -109,7 +110,7 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
         return;
     }
 
-    sessionsPerIP.set(clientIP, clientSessions + 1);
+    sessionsPerIP.set(limitKey, clientSessions + 1);
 
     const sessionId = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
     console.log('[' + sessionId + '] Requestor connected. IP: ' + clientIP);
@@ -147,12 +148,12 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
         console.log('[' + sessionId + '] Disconnected both sides.');
         delete sessionIds[sessionId];
 
-        const remainingSessions = (sessionsPerIP.get(clientIP) ?? 1) - 1;
+        const remainingSessions = (sessionsPerIP.get(limitKey) ?? 1) - 1;
 
         if (remainingSessions > 0) {
-            sessionsPerIP.set(clientIP, remainingSessions);
+            sessionsPerIP.set(limitKey, remainingSessions);
         } else {
-            sessionsPerIP.delete(clientIP);
+            sessionsPerIP.delete(limitKey);
         }
     });
 
