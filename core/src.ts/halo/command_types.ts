@@ -18,6 +18,7 @@ export interface BaseHaloCmdSign {
 
     legacySignCommand?: boolean
     skipPostprocessing?: boolean
+    expectedPublicKey?: HexString
 }
 
 export interface HaloCmdSignVariant1 extends BaseHaloCmdSign {

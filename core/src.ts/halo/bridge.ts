@@ -11,6 +11,7 @@ import {
 } from "./exceptions.js";
 import {haloFindBridge} from "../web/web_utils.js";
 import {webDebug} from "./util.js";
+import {verifySignResult} from "./commands.js";
 import {BridgeEvent, BridgeHandleAdded, BridgeOptions, HaloCommandObject} from "../types.js";
 import {SignalDispatcher} from "strongly-typed-events";
 
@@ -196,6 +197,11 @@ class HaloBridge {
 
             if (res.event === "exec_success") {
                 webDebug('[halo-bridge] returning with success', res);
+
+                if (command.name === "sign") {
+                    verifySignResult(command, res.data.res);
+                }
+
                 return res.data.res;
             } else if (res.event === "exec_exception") {
                 webDebug('[halo-bridge] execution exception', res);
