@@ -10,6 +10,7 @@
     <div class="wrapper">
         <img width="32" src="/themes/dsc/logo.png" alt="Digital Spenders Club" />
         <h1 id="heading">Verify your DSC membership</h1>
+        <p id="origin"></p>
         <button id="button" disabled>Scan Membership Card</button>
     </div>
 
@@ -32,7 +33,8 @@
 
       async function run() {
         try {
-          await haloGateExecutorCreateWs(log, (command) => {
+          await haloGateExecutorCreateWs(log, (command, origin) => {
+            document.querySelector("#origin").innerText = "Requested by: " + origin;
             btn.disabled = false;
           });
         } catch (e) {
