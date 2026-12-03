@@ -216,17 +216,17 @@ function processExecutor(ws: WebSocket, req: IncomingMessage, sessionId: string)
     const sobj = sessionIds[sessionId];
     const ipStr = 'IP: ' + resolveClientIP(req, trustedProxies);
 
+    if (sobj.reconnects > 5) {
+        sobj.requestor.close(4055, "Protocol error on executor side: Too many reconnections.");
+        ws.close(4062, "Too many reconnections.");
+        return;
+    }
+
     if (sobj.executor) {
         sobj.executor.close(4054, "Connection replaced.");
         console.log('[' + sessionId + '] Executor reconnected. ' + ipStr);
     } else {
         console.log('[' + sessionId + '] Executor connected. ' + ipStr);
-    }
-
-    if (sobj.reconnects > 5) {
-        sobj.requestor.close(4055, "Protocol error on executor side: Too many reconnections.");
-        ws.close(4062, "Too many reconnections.");
-        return;
     }
 
     sobj.reconnects++;
@@ -237,12 +237,21 @@ function processExecutor(ws: WebSocket, req: IncomingMessage, sessionId: string)
     ws.on('error', console.error);
 
     ws.on('close', () => {
+        if (sobj.executor !== ws) {
+            return;
+        }
+
+        sobj.executor = null;
         sobj.requestor.send(JSON.stringify({"type": "executor_disconnected"}));
     });
 
     ws.on('message', safeWsMessageHandler(ws, '[' + sessionId + '] [executor]', (obj) => {
         if (obj.type === "keepalive") {
             // ignore
+            return;
+        }
+
+        if (sobj.executor !== ws) {
             return;
         }
 
