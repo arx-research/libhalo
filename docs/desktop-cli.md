@@ -55,6 +55,14 @@ Please review [documentation of the available commands (HaLo Command Set)](/docs
 more details about the available commands. Please note that the CLI commands are invoked slightly differently,
 please review the CLI help for the details about command invocation.
 
+Command line arguments are visible to other users of the computer and end up in the shell history. To keep
+a password out of them, pass `-` as the value of `--password`, `--cur-password` or `--new-password` and provide
+the actual value in the `HALO_PASSWORD`, `HALO_CUR_PASSWORD` or `HALO_NEW_PASSWORD` environment variable:
+
+```
+HALO_PASSWORD='...' ./halocli set_password -k 3 --password -
+```
+
 ## Building from source
 
 If you wish to build the HaLo CLI from source, you can perform the following steps
