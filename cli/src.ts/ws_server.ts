@@ -36,6 +36,15 @@ function generateHandle() {
 // CSRF tokens are bound to the website origin that is being authorized and can only be used once
 const usedCSRFTokenIds = new Map<string, number>();
 
+function isConsentableURL(url: URL) {
+    if (url.protocol === "https:") {
+        return true;
+    }
+
+    return url.protocol === "http:"
+        && (LOOPBACK_HOSTNAMES.includes(url.hostname) || url.hostname.endsWith('.localhost'));
+}
+
 function websiteToOrigin(website: unknown): string | null {
     if (typeof website !== "string") {
         return null;
@@ -43,6 +52,11 @@ function websiteToOrigin(website: unknown): string | null {
 
     try {
         const url = new URL(website);
+
+        if (!isConsentableURL(url)) {
+            return null;
+        }
+
         return url.protocol + '//' + url.host;
     } catch (e) {
         return null;
@@ -352,7 +366,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
             return;
         }
 
-        if (url.protocol !== "https:" && url.protocol !== "http:") {
+        if (!isConsentableURL(url)) {
             res.status(400).send('Bad request.');
             return;
         }
