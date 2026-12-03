@@ -72,7 +72,7 @@ async function transceive(reader: Reader, command: Buffer, options: ExecOptions)
 
     if (!options.noCheck) {
         if (check1 && check2) {
-            throw new HaloLogicError("Command failed, cmd: " + command.toString('hex') + ", response: " + res.toString('hex'));
+            throw new HaloLogicError("Command failed, response: " + res.toString('hex'));
         }
 
         return res.slice(0, -2);
