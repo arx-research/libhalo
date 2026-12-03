@@ -21,3 +21,41 @@
     the password may be changed later, but can never be completely removed;
   * _Backupable_ - the key on this slot can be backed up on another HaLo tag,
     the key can be imported onto this slot if the slot is not already occupied;
+
+## Key attestation
+
+Every key slot comes with an attest signature (`attestSig` returned by `get_key_info`, `gen_key_finalize` and
+`sign_challenge`, or `publicKeyAttest` in `get_data_struct`), which proves that the key was generated inside of
+a genuine HaLo tag. The chain consists of two ECDSA (secp256k1) signatures:
+
+1. **Slot attest** - made by the tag's key slot #2 over the public key of the given slot:
+   ```
+   sha256(0x19 || "Key attest:\n" || keyNo (1 byte) || publicKey (65 bytes, uncompressed))
+   ```
+   The signature is DER encoded.
+2. **Root attest** - made by the manufacturer (Arx) over the tag's public key #2
+   (`publicKeyAttest:2` in `get_data_struct`, `attestSig` of `get_key_info` for key slot #2, `rootAttestSig` in `gen_key`):
+   ```
+   sha256(0x19 || "Attest pk2:\n" || publicKey2 (65 bytes, uncompressed))
+   ```
+   The value returned by the tag is a 2-byte header (e.g. `02a0`, `02a1`) followed by the DER encoded signature.
+   The manufacturer's public keys are exported by the library as `HALO_ATTEST_ROOT_KEYS`.
+
+The chain could be verified with the `haloVerifyKeyAttest()` helper:
+
+```javascript
+import {haloVerifyKeyAttest} from '@arx-research/libhalo/api/common';
+
+const isGenuine = haloVerifyKeyAttest({
+    keyNo: 1,
+    publicKey: '04...',       // public key of the key slot being verified
+    attestSig: '3044...',     // attest of that key slot
+    attestPublicKey: '04...', // public key #2 of the same tag
+    rootAttestSig: '02a1...'  // attest of the public key #2
+});
+```
+
+`haloVerifyRootAttest(attestPublicKey, rootAttestSig)` and `haloVerifySlotAttest(keyNo, publicKey, attestSig, attestPublicKey)`
+verify each of the two signatures separately. The attest only proves that the key lives on a genuine HaLo tag,
+it doesn't prove that the tag is physically present; combine it with a fresh signature (e.g. `sign_challenge`)
+made by the attested key. Baby JubJub key slots are not covered by these helpers.
