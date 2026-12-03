@@ -183,7 +183,8 @@ function processRequestor(ws: WebSocket, req: IncomingMessage) {
                 sobj.requestUID = obj.uid;
                 sobj.executor.send(JSON.stringify({
                     "type": "requested_cmd",
-                    "payload": obj.payload
+                    "payload": obj.payload,
+                    "origin": getLoggedOrigin(req)
                 }));
                 console.log('[' + sessionId + '] Command request sent to executor.');
                 const log_to_save = {

@@ -36,7 +36,7 @@ interface ExecutorLogCallback {
 }
 
 interface ExecutorNewCommandCallback {
-    (command: HaloCommandObject): void
+    (command: HaloCommandObject, origin: string): void
 }
 
 async function haloGateExecutorCreateWs(logCallback: ExecutorLogCallback, newCommandCallback: ExecutorNewCommandCallback) {
@@ -110,7 +110,7 @@ async function haloGateExecutorCreateWs(logCallback: ExecutorLogCallback, newCom
             }
 
             currentCmd = {nonce: payload.nonce, command: payload.command};
-            newCommandCallback(payload.command);
+            newCommandCallback(payload.command, typeof ev.origin === "string" ? ev.origin : "Unknown");
         } else {
             logCallback("Unknown packet:\n" + JSON.stringify(ev));
         }

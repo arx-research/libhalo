@@ -69,10 +69,11 @@
 
       async function run() {
         try {
-          await haloGateExecutorCreateWs(log, (command) => {
+          await haloGateExecutorCreateWs(log, (command, origin) => {
             // callback when a new command arrives
             log(
-              "Requested to execute the following command:\n" +
+              "Website: " + origin + "\n" +
+                "Requested to execute the following command:\n" +
                 JSON.stringify(redactCommandObj(command), null, 4)
             );
             toggleConfirmBtn(true);
