@@ -46,7 +46,7 @@ docker build -t halo-gateway .
 ```
 
 The image is based on the official `node` image. You can pick a different Node.js version with
-`--build-arg NODE_VERSION=<version>`, but please make sure that it contains the recent security fixes.
+`--build-arg NODE_IMAGE=node:<version>-trixie-slim`, but please make sure that it contains the recent security fixes.
 
 ### Running the server
 
