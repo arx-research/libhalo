@@ -412,6 +412,16 @@ function createServer(args: Namespace) {
     // whatever Node.js version the operator has installed, which may predate the fix (v24.22.1).
     // Compressed request bodies are not needed here, so this can stay regardless.
     app.use(express.urlencoded({extended: false, inflate: false}));
+    app.disable('x-powered-by');
+
+    app.use((req, res, next) => {
+        res.set('Content-Security-Policy', "frame-ancestors 'none'");
+        res.set('X-Frame-Options', 'DENY');
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.set('Referrer-Policy', 'no-referrer');
+        next();
+    });
+
     app.use('/assets/static', express.static(dirname + '/assets/static'));
     app.use('/themes', express.static('themes'))
 
