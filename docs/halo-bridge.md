@@ -116,6 +116,17 @@ in `exec_success` or `exec_exception` events will correspond to the `uid` that y
 An example HaLo command is provided in the `command` object of the request. Please check [HaLo Command Set](https://github.com/arx-research/libhalo/blob/master/docs/halo-command-set.md)
 for the detailed description of commands that may be requested.
 
+## Security considerations
+
+* A website that was allowed by the user (or is listed in `--allow-origins`) can run **any** HaLo command on the tag
+  placed on the reader, without any further confirmation, until HaLo Bridge is closed. This includes signing
+  arbitrary digests with the key slots that are not password-protected, as well as setting passwords and generating keys.
+* Clients which don't send the `Origin` header at all (i.e. programs other than web browsers) are allowed to connect,
+  unless `--require-origin` is used. Don't expose HaLo Bridge on a non-loopback interface (`--listen-host`).
+* The web application has no means to authenticate HaLo Bridge. Any local program could listen on the HaLo Bridge port
+  and respond with public keys and signatures of its own. If your application expects a particular tag, remember
+  its public key (or address) and compare it against the results returned by the bridge.
+
 ## Self-signed TLS certificate
 
 In case of Mac OS platform, the HaLo Tools installer needs to generate a self-signed TLS certificate and mark it as trusted in the system. This is due to the fact that Safari would raise a mixed-content error if a secure external website would attempt to connect to an unsecured WebSocket on localhost, which is not the case for other browsers.
