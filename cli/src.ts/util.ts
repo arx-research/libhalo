@@ -67,7 +67,8 @@ function getSimConfig() {
 }
 
 function saveSimConfig(simConfig: unknown) {
-    fs.writeFileSync(getSimConfigPath(), JSON.stringify(simConfig, null, 4));
+    fs.writeFileSync(getSimConfigPath(), JSON.stringify(simConfig, null, 4), {mode: 0o600});
+    fs.chmodSync(getSimConfigPath(), 0o600);
 }
 
 let dirname: string;
