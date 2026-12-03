@@ -50,6 +50,18 @@ async function execHaloCmd(command: HaloCommandObject, options: ExecHaloCmdOptio
     const commandName = command.name;
     delete command['name'];
 
+    for (const field of ['keyNo', 'slotNo', 'latchNo', 'pkN']) {
+        const value = (command as Record<string, unknown>)[field];
+
+        if (typeof value !== "undefined" && value !== null) {
+            const num = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+
+            if (typeof num !== "number" || !Number.isInteger(num) || num < 0 || num > 255) {
+                throw new HaloLogicError("The command." + field + " parameter must be an integer between 0 and 255.");
+            }
+        }
+    }
+
     switch (commandName) {
         case 'get_pkeys':
             return await cmdGetPkeys(options, command);

@@ -122,6 +122,10 @@ async function execCoreCommand(reader: Reader, command: Buffer, options?: ExecOp
         await selectU2FLayer(reader);
         cmdBuf = wrapCommandForU2F(command);
     } else {
+        if (command.length > 255) {
+            throw new HaloLogicError("The command is too long.");
+        }
+
         cmdBuf = Buffer.concat([
             Buffer.from("B0510000", "hex"),
             Buffer.from([command.length]),

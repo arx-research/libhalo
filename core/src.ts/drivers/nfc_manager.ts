@@ -28,6 +28,10 @@ async function selectCore(nfcManager: RNNFCManager) {
 async function execCoreCommandRN(nfcManager: RNNFCManager, command: Buffer) {
     await selectCore(nfcManager);
 
+    if (command.length > 255) {
+        throw new HaloLogicError("The command is too long.");
+    }
+
     const cmdBuf = Buffer.concat([
         Buffer.from("B0510000", "hex"),
         Buffer.from([command.length]),
