@@ -40,6 +40,9 @@ Sign an arbitrary message using EIP-191 (version 0x45) algorithm, typed data (EI
 * `password` (str) - optional; password for the target key slot as utf-8 string;
 * `publicKeyHex` (str) - optional; the public key of the target key slot, only required when providing `password`, uncompressed, hex encoded;
 * `legacySignCommand` (bool) - optional; whether to use legacy command for signing, see the note below;
+* `expectedPublicKey` (str) - optional; the public key that is expected to sign, uncompressed, hex encoded; the call fails
+  with `HaloLogicError` if the tag (or the HaLo Bridge / HaLo Gateway relaying the command) returns a signature made
+  with any other key, or a signature that doesn't verify against the digest computed locally; not supported for Baby JubJub key slots;
 
 **Note:** You should specify exactly one of the following keys: `message`, `digest` or `typedData`.
 

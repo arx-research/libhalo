@@ -140,7 +140,7 @@ async function cmdGetPkeys(options: ExecHaloCmdOptions, args: HaloCmdGetPkeys): 
     return {publicKeys, compressedPublicKeys, etherAddresses};
 }
 
-async function cmdSign(options: ExecHaloCmdOptions, args: HaloCmdSign): Promise<HaloResSign> {
+function computeSignDigest(args: HaloCmdSign) {
     const checks = [
         Object.prototype.hasOwnProperty.call(args, "digest") && typeof args.digest !== "undefined",
         Object.prototype.hasOwnProperty.call(args, "message") && typeof args.message !== "undefined",
@@ -195,6 +195,56 @@ async function cmdSign(options: ExecHaloCmdOptions, args: HaloCmdSign): Promise<
     } else {
         throw new HaloLogicError("Either args.digest, args.message or args.typedData is required.");
     }
+
+    return {messageBuf, digestBuf};
+}
+
+function verifySignResult(args: HaloCmdSign, res: HaloResSign) {
+    if (!args.expectedPublicKey) {
+        return;
+    }
+
+    let expected = args.expectedPublicKey.toLowerCase();
+
+    if (expected.startsWith("0x")) {
+        expected = expected.substring(2);
+    }
+
+    if (!/^04[0-9a-f]{128}$/.test(expected)) {
+        throw new HaloLogicError("The command.expectedPublicKey must be an uncompressed public key, hex encoded.");
+    }
+
+    if (Number(args.keyNo) >= 0x60) {
+        throw new HaloLogicError("The command.expectedPublicKey is not supported with this key slot.");
+    }
+
+    if (!res || typeof res.publicKey !== "string" || res.publicKey.toLowerCase() !== expected) {
+        throw new HaloLogicError("The signature was made with a different public key than expected.");
+    }
+
+    const {digestBuf} = computeSignDigest(args);
+
+    if (!verifyDERSignature(res.signature.der, digestBuf, expected)) {
+        throw new HaloLogicError("The signature doesn't match the expected public key.");
+    }
+}
+
+function verifyDERSignature(der: string, digestBuf: Buffer, publicKey: string) {
+    try {
+        return secp256k1.verify(Buffer.from(der, 'hex'), digestBuf, Buffer.from(publicKey, 'hex'), {lowS: false});
+    } catch (e) {
+        return false;
+    }
+}
+
+async function cmdSign(options: ExecHaloCmdOptions, args: HaloCmdSign): Promise<HaloResSign> {
+    const res = await cmdSignInternal(options, args);
+    verifySignResult(args, res);
+    return res;
+}
+
+async function cmdSignInternal(options: ExecHaloCmdOptions, args: HaloCmdSign): Promise<HaloResSign> {
+    const {messageBuf, digestBuf} = computeSignDigest(args);
 
     let payload;
     let pwdHash = null;
@@ -1147,6 +1197,7 @@ async function cmdUnlockOnline(options: ExecHaloCmdOptions, args: HaloCmdUnlockO
 }
 
 export {
+    verifySignResult,
     cmdSign,
     cmdSignRandom,
     cmdWriteLatch,
