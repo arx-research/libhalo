@@ -271,7 +271,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
         displayTLSWarn = false;
     }
 
-    const wss = new WebSocketServer({noServer: true});
+    const wss = new WebSocketServer({noServer: true, maxPayload: 1024 * 1024});
     const allowedHostsPlain = buildAllowedHosts(args, false);
     const allowedHostsTLS = buildAllowedHosts(args, true);
 
@@ -368,7 +368,8 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
     });
 
     app.post('/consent/post', async (req, res) => {
-        const websiteOrigin = websiteToOrigin(req.body.website);
+        const body = req.body ?? {};
+        const websiteOrigin = websiteToOrigin(body.website);
 
         if (!websiteOrigin) {
             res.status(400).send('Bad request.');
@@ -376,7 +377,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
         }
 
         try {
-            await validateCSRFToken(req.body.csrf_token, websiteOrigin);
+            await validateCSRFToken(body.csrf_token, websiteOrigin);
         } catch (e) {
             res.render('consent_error.html', {
                 errorMessage: 'Failed to check CSRF token. Please navigate back, refresh the page and try again.'
@@ -385,7 +386,7 @@ function wsCreateServer(args: Namespace, getReaderNames: () => string[]) {
             return;
         }
 
-        if (req.body.submit !== "allow") {
+        if (body.submit !== "allow") {
             res.render('consent_error.html', {
                 errorMessage: 'No consent was given to authorize the website. You can close this page.'
             });
