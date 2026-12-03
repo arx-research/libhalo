@@ -6,9 +6,9 @@
 # See docs/halo-gateway.md for details.
 
 # Node.js v24.22.1 is the first v24 release with the fixes from the October 2026 Node.js security release.
-ARG NODE_VERSION=24.22.1
+ARG NODE_IMAGE=node:24.22.1-trixie-slim@sha256:89c5244bc22a9bc3287d89ebc7e49b9cb5bb84cd40e6175ac3421d5a9f68b95a
 
-FROM node:${NODE_VERSION}-trixie-slim AS build
+FROM ${NODE_IMAGE} AS build
 
 # YARN_ENABLE_SCRIPTS=0: halo-gateway doesn't use any native addons (PC/SC etc.), so skip building them
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -32,7 +32,7 @@ COPY cli/ cli/
 RUN cd core && yarn tsc && yarn webpack
 RUN cd cli && yarn webpack
 
-FROM node:${NODE_VERSION}-trixie-slim
+FROM ${NODE_IMAGE}
 
 ENV NODE_ENV=production
 
