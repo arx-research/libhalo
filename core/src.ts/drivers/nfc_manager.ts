@@ -38,6 +38,12 @@ async function execCoreCommandRN(nfcManager: RNNFCManager, command: Buffer) {
     const res = Buffer.from(await nfcManager.isoDepHandler.transceive([...cmdBuf]));
     checkHaloTagError(res.slice(0, -2));
 
+    const statusWord = res.slice(-2).toString('hex');
+
+    if (statusWord !== "9000" && statusWord !== "9100") {
+        throw new HaloLogicError("Command failed, response: " + res.toString('hex'));
+    }
+
     return {
         result: res.slice(0, -2).toString('hex'),
         extra: {}
